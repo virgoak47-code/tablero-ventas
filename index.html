@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Tablero de Ventas Pinturas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f3f1ea;color:#1d2b22;min-height:100dvh}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 90px}
+header{text-align:center;padding:10px 0 4px}
+h1#boardTitle{font-size:24px;color:#1f5b3a;cursor:default;user-select:none}
+.sub{font-size:13px;color:#6b7280;margin-top:2px}
+.card{background:#fff;border:1px solid #e3ddc9;border-radius:14px;padding:14px;margin-top:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+h2{font-size:17px;color:#1f5b3a;margin-bottom:8px}
+h3{font-size:15px;margin:10px 0 6px}
+label{display:block;font-size:13px;color:#4b5563;margin:10px 0 4px}
+input,select{width:100%;padding:12px;border:1.5px solid #d1d5db;border-radius:10px;font-size:16px;background:#fff}
+input:focus,select:focus{outline:2px solid #1f5b3a;border-color:#1f5b3a}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+button{width:100%;padding:13px;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px}
+.btn-green{background:#1f5b3a;color:#fff}
+.btn-gold{background:#e0a81d;color:#1d2b22}
+.btn-ghost{background:#eef0ea;color:#1f5b3a}
+.btn-red{background:#b91c1c;color:#fff}
+.btn-sm{width:auto;padding:8px 12px;font-size:14px;margin-top:6px}
+.store-btn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1.5px solid #d8d2bd;border-radius:12px;padding:14px;margin-top:8px;font-size:17px;font-weight:600;color:#1d2b22;cursor:pointer}
+.store-btn .dot{width:12px;height:28px;border-radius:6px;flex:none}
+.progress{height:12px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:8px 0 4px}
+.progress>i{display:block;height:100%;background:#1f5b3a;border-radius:99px}
+.big{font-size:26px;font-weight:800}
+.mut{color:#6b7280;font-size:13px}
+.ok{color:#15803d;font-weight:700}
+.bad{color:#b91c1c;font-weight:700}
+.warn{color:#b45309;font-weight:700}
+.miss{border:2px solid #b91c1c!important}
+.chip{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700;background:#eef0ea;color:#374151;margin:2px 2px 0 0}
+.chip.red{background:#fee2e2;color:#b91c1c}
+.chip.green{background:#dcfce7;color:#15803d}
+.chip.gold{background:#fef3c7;color:#92400e}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3ddc9;display:flex;z-index:20}
+.tabs button{flex:1;padding:12px 2px;font-size:12px;background:none;color:#4b5563;border-radius:0;margin:0;font-weight:600}
+.tabs button.on{color:#1f5b3a;border-top:3px solid #1f5b3a}
+.hidden{display:none!important}
+.banner{background:#dcfce7;border:2px solid #16a34a;border-radius:14px;padding:14px;margin-top:12px;text-align:center}
+.banner h2{color:#15803d}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+td,th{padding:7px 4px;border-bottom:1px solid #eee;text-align:right}
+td:first-child,th:first-child{text-align:left}
+.bars{display:flex;align-items:flex-end;gap:5px;height:64px;margin-top:8px}
+.bars>div{flex:1;background:#1f5b3a;border-radius:4px 4px 0 0;min-height:3px;position:relative}
+.bars span{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;color:#6b7280}
+.bars-wrap{padding-bottom:16px}
+details{border:1px solid #e3ddc9;border-radius:12px;padding:10px 12px;margin-top:10px;background:#fffdf5}
+summary{font-weight:700;cursor:pointer;font-size:15px;color:#1f5b3a}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1d2b22;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;display:none;z-index:50;max-width:90%;text-align:center}
+.rank{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid #eee}
+.rank b{font-size:16px}
+pre#debug{white-space:pre-wrap;font-size:12px;color:#6b7280}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1 id="boardTitle">🎨 Tablero de Ventas</h1>
+<div class="sub">Pinturas · Chetumal y Playa del Carmen</div>
+</header>
+
+<!-- ============ STORE VIEW (default) ============ -->
+<div id="view-store">
+  <div id="pick-city" class="card">
+    <h2>Elige tu tienda</h2>
+    <p class="mut">Captura el corte de las 2:00 pm y el cierre de las 7:00 pm de tu tienda. Solo ves el avance de tu tienda.</p>
+    <label for="storeCity">Ciudad</label>
+    <select id="storeCity">
+      <option value="chetumal">Chetumal</option>
+      <option value="playa">Playa del Carmen</option>
+    </select>
+    <div id="storeList"></div>
+  </div>
+
+  <div id="store-panel" class="hidden">
+    <div class="card">
+      <button class="btn-ghost btn-sm" id="btn-change-store" style="margin-top:0">← Cambiar de tienda</button>
+      <h2 id="sp-name" style="margin-top:10px"></h2>
+      <div class="mut" id="sp-city"></div>
+      <div style="margin-top:10px">
+        <div class="mut">Avance de hoy</div>
+        <div class="big" id="sp-pct">—</div>
+        <div class="progress"><i id="sp-bar" style="width:0%"></i></div>
+        <div id="sp-nums" class="mut"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>✂️ Corte de las 2:00 pm</h2>
+      <div id="c2-saved" class="mut"></div>
+      <label>2cat $</label><input id="c2-cat2" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <label>3cat $</label><input id="c2-cat3" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <label>5cat $</label><input id="c2-cat5" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <label>Total del corte $</label><input id="c2-total" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <label>Objetivo del día $</label><input id="c2-obj" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <button class="btn-green" id="btn-save-c2">Guardar corte 2:00 pm</button>
+    </div>
+
+    <div class="card">
+      <h2>🌙 Cierre de las 7:00 pm</h2>
+      <div id="c7-saved" class="mut"></div>
+      <p class="mut">Pon solo lo vendido <b>después de las 2:00 pm</b>. Se suma solo al corte de las 2:00 para formar el cierre.</p>
+      <div id="c7-base" class="mut" style="margin-top:6px"></div>
+      <label>Ventas de la tarde · 2cat $</label><input id="c7-cat2" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <label>Ventas de la tarde · 3cat $</label><input id="c7-cat3" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <label>Ventas de la tarde · 5cat $</label><input id="c7-cat5" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <label>Ventas de la tarde · Total $</label><input id="c7-total" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <div id="c7-preview" style="margin-top:10px;font-weight:700"></div>
+      <button class="btn-gold" id="btn-save-c7">Guardar cierre 7:00 pm</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PIN VIEW (hidden, 5 taps on title) ============ -->
+<div id="view-pin" class="hidden">
+  <div class="card" style="text-align:center">
+    <h2>Acceso</h2>
+    <p class="mut">Escribe tu PIN de 4 a 6 números.</p>
+    <input id="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;margin-top:10px">
+    <button class="btn-green" id="btn-pin">Entrar</button>
+    <button class="btn-ghost" id="btn-pin-cancel">Cancelar</button>
+    <div id="pin-msg" class="bad" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<!-- ============ PANEL GENERAL (hidden) ============ -->
+<div id="view-sup" class="hidden">
+  <div class="card" style="display:flex;gap:8px;align-items:center">
+    <div style="flex:1"><b>Panel general</b><div class="mut" id="sup-date"></div></div>
+    <button class="btn-ghost btn-sm" id="btn-exit-sup" style="margin-top:0">Salir</button>
+  </div>
+  <div id="day-banner" class="banner hidden">
+    <h2>✅ Reporte listo para mandar a jefes</h2>
+    <p class="mut">El día ya cerró (o las 9 tiendas mandaron su cierre). El reporte viene armado.</p>
+    <button class="btn-green" id="btn-copy-day">Copiar reporte del día</button>
+  </div>
+  <label for="supCity" style="margin-top:12px">Ciudad</label>
+  <select id="supCity">
+    <option value="chetumal">Chetumal</option>
+    <option value="playa">Playa del Carmen</option>
+  </select>
+
+  <div id="tab-resumen">
+    <div class="card">
+      <h2>📋 Capturas de hoy</h2>
+      <div id="captures-today"></div>
+      <div id="missing-today" style="margin-top:8px"></div>
+      <button class="btn-ghost btn-sm hidden" id="btn-copy-missing">Copiar tiendas sin capturar</button>
+    </div>
+    <div class="card">
+      <h2>🏆 Ranking del día <span id="rank-city" class="mut"></span></h2>
+      <div id="ranking"></div>
+      <div id="day-totals" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div id="tab-tiendas" class="hidden">
+    <div id="store-cards"></div>
+    <div class="card">
+      <h2>➕ Agregar tienda</h2>
+      <label>Nombre</label><input id="ns-name" placeholder="Ej. Bodega 1234">
+      <label>Ciudad</label>
+      <select id="ns-city"><option value="chetumal">Chetumal</option><option value="playa">Playa del Carmen</option></select>
+      <label>Código corto (opcional)</label><input id="ns-code" placeholder="Ej. BD1234">
+      <label>Objetivo diario $</label><input id="ns-obj" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <button class="btn-green" id="btn-add-store">Agregar tienda</button>
+    </div>
+  </div>
+
+  <div id="tab-presupuesto" class="hidden">
+    <div class="card">
+      <h2>💰 Presupuesto de zona · Playa del Carmen - Chetumal</h2>
+      <label>Mes</label><input id="zb-month" type="month">
+      <label>PPTO del mes $</label><input id="zb-ppto" type="number" min="0" step="0.01" inputmode="decimal">
+      <button class="btn-green" id="btn-save-ppto">Guardar PPTO</button>
+      <div id="zb-stats" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <div id="tab-reporte" class="hidden">
+    <div class="card">
+      <h2>📊 Reporte para jefes</h2>
+      <label>Mes</label><input id="rp-month" type="month">
+      <div id="rp-body"></div>
+      <details id="actions-box">
+        <summary>Acciones a tomar</summary>
+        <div id="rp-actions" style="margin-top:8px"></div>
+      </details>
+      <button class="btn-green" id="btn-copy-report">Copiar reporte para WhatsApp</button>
+      <button class="btn-gold" id="btn-excel">⬇ Respaldo mensual en Excel</button>
+    </div>
+  </div>
+
+  <div id="tab-historial" class="hidden">
+    <div class="card">
+      <h2>🕘 Historial</h2>
+      <div id="history-body"></div>
+    </div>
+  </div>
+
+  <div class="tabs" id="sup-tabs">
+    <button data-tab="resumen" class="on">Resumen</button>
+    <button data-tab="tiendas">Tiendas</button>
+    <button data-tab="presupuesto">Presupuesto</button>
+    <button data-tab="reporte">Reporte</button>
+    <button data-tab="historial">Historial</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, query, where, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyCLCI_2i0vrzU-CYfuhpOxi3lxLt15TfB0",
+  authDomain: "tablero-ventas-pinturas.firebaseapp.com",
+  projectId: "tablero-ventas-pinturas",
+  storageBucket: "tablero-ventas-pinturas.firebasestorage.app",
+  messagingSenderId: "599877321082",
+  appId: "1:599877321082:web:6b017287cf8ca4b2c296c3"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// ---------------- Helpers ----------------
+const $ = id => document.getElementById(id);
+const money = n => "$" + (Number(n)||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});
+const num = v => { const n = parseFloat(v); return isNaN(n)?0:n; };
+const todayStr = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const dateStr = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const daysInMonth = (y,m) => new Date(y, m, 0).getDate();
+const monthOf = ds => ds.slice(0,7);
+const toast = m => { const t=$("toast"); t.textContent=m; t.style.display="block"; setTimeout(()=>t.style.display="none",2600); };
+const COLORS = ["#0d9488","#eab308","#16a34a","#2563eb","#db2777","#dc2626","#b45309","#0891b2","#7c3aed","#65a30d"];
+const PIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"; // SHA-256 of "1234"
+async function sha256hex(str){ const b=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+
+const SEED_STORES = [
+  {id:"chedraui-plaza-americas", name:"Chedraui Plaza Américas", city:"chetumal", code:"CH-PA", dailyObjective:0},
+  {id:"chedraui-multiplaza",    name:"Chedraui Multiplaza",      city:"chetumal", code:"CH-MP", dailyObjective:0},
+  {id:"bodega-1038",            name:"Bodega 1038",              city:"chetumal", code:"BD1038", dailyObjective:0},
+  {id:"bodega-3527",            name:"Bodega 3527",              city:"chetumal", code:"BD3527", dailyObjective:0},
+  {id:"soriana-27",             name:"Soriana 27",               city:"chetumal", code:"SO27", dailyObjective:0},
+  {id:"walmart-2840",           name:"Walmart 2840",             city:"chetumal", code:"WM2840", dailyObjective:12911.82},
+  {id:"bodega-playa",           name:"Bodega Playa del Carmen",  city:"playa", code:"BD-PLAYA", dailyObjective:0},
+  {id:"walmart-playa",          name:"Walmart Playa del Carmen", city:"playa", code:"WM-PLAYA", dailyObjective:0},
+  {id:"chedraui-playa",         name:"Chedraui Playa del Carmen",city:"playa", code:"CH-PLAYA", dailyObjective:0},
+];
+const CITY_NAME = {chetumal:"Chetumal", playa:"Playa del Carmen"};
+
+let stores = [];
+let myStoreId = localStorage.getItem("tv_store") || "";
+let supSession = sessionStorage.getItem("tv_sup") === "1" || localStorage.getItem("tv_sup") === "1";
+let supCity = "chetumal";
+let supTab = "resumen";
+let dayCache = {};   // date -> {storeId: {corte2, cierre}}
+let refreshTimer = null;
+
+// ---------------- Firestore helpers ----------------
+async function seedIfEmpty(){
+  const snap = await getDocs(collection(db,"stores"));
+  if (snap.empty){
+    for (const s of SEED_STORES) await setDoc(doc(db,"stores",s.id), {name:s.name, city:s.city, code:s.code, dailyObjective:s.dailyObjective});
+  }
+  const setSnap = await getDoc(doc(db,"settings","main"));
+  if (!setSnap.exists()) await setDoc(doc(db,"settings","main"), {pinHash:PIN_HASH, zoneBudget:{month:monthOf(todayStr()), ppto:0}});
+}
+async function loadStores(){
+  const snap = await getDocs(collection(db,"stores"));
+  stores = snap.docs.map(d=>({id:d.id, ...d.data()}));
+  stores.sort((a,b)=> (a.city===b.city ? a.name.localeCompare(b.name) : (a.city==="chetumal"?-1:1)));
+}
+async function loadDay(date){
+  if (dayCache[date]) return dayCache[date];
+  const snap = await getDocs(query(collection(db,"cortes"), where("date","==",date)));
+  const m = {};
+  snap.docs.forEach(d=>{ const c=d.data(); (m[c.storeId]=m[c.storeId]||{})[c.type]=c; });
+  dayCache[date]=m; return m;
+}
+async function getSettings(){
+  const s = await getDoc(doc(db,"settings","main"));
+  return s.exists()? s.data() : {pinHash:PIN_HASH, zoneBudget:{month:monthOf(todayStr()), ppto:0}};
+}
+async function saveSettings(patch){
+  const cur = await getSettings();
+  await setDoc(doc(db,"settings","main"), {...cur, ...patch});
+}
+function storeById(id){ return stores.find(s=>s.id===id); }
+function dayTotal(m, storeId){ const c=(m[storeId]||{}); return (c.cierre? c.cierre.total : (c.corte2? c.corte2.total : 0)); }
+function storeDayObj(m, storeId){ const c=(m[storeId]||{}); const r=c.cierre||c.corte2; return r? (r.objective||0) : (storeById(storeId)?.dailyObjective||0); }
+
+// ---------------- Store picker ----------------
+function renderStoreList(){
+  const city = $("storeCity").value;
+  const list = stores.filter(s=>s.city===city);
+  $("storeList").innerHTML = list.map((s,i)=>
+    `<button class="store-btn" data-id="${s.id}"><span class="dot" style="background:${COLORS[i%COLORS.length]}"></span>${s.name}</button>`).join("") || '<p class="mut">No hay tiendas en esta ciudad.</p>';
+  document.querySelectorAll("#storeList .store-btn").forEach(b=> b.onclick = ()=> selectStore(b.dataset.id));
+}
+$("storeCity").addEventListener("change", renderStoreList);
+
+function selectStore(id){
+  myStoreId = id;
+  localStorage.setItem("tv_store", id);
+  $("pick-city").classList.add("hidden");
+  $("store-panel").classList.remove("hidden");
+  renderStorePanel();
+}
+$("btn-change-store").onclick = ()=>{
+  myStoreId=""; localStorage.removeItem("tv_store");
+  $("store-panel").classList.add("hidden");
+  $("pick-city").classList.remove("hidden");
+  renderStoreList();
+};
+
+async function renderStorePanel(){
+  const s = storeById(myStoreId); if(!s) return;
+  $("sp-name").textContent = s.name;
+  $("sp-city").textContent = CITY_NAME[s.city] + (s.code? " · "+s.code : "");
+  const m = await loadDay(todayStr());
+  const c2 = (m[s.id]||{}).corte2, c7 = (m[s.id]||{}).cierre;
+  $("c2-saved").textContent = c2? `Guardado ${c2.capturedAt||""} · Total ${money(c2.total)}` : "Aún no capturado hoy.";
+  $("c7-saved").textContent = c7? `Guardado ${c7.capturedAt||""} · Cierre ${money(c7.total)}` : "Aún no capturado hoy.";
+  if (c2){ $("c2-cat2").value=c2.cat2; $("c2-cat3").value=c2.cat3; $("c2-cat5").value=c2.cat5; $("c2-total").value=c2.total; $("c2-obj").value=c2.objective; }
+  else { ["c2-cat2","c2-cat3","c2-cat5","c2-total"].forEach(i=>$(i).value=""); $("c2-obj").value = s.dailyObjective||""; }
+  $("c7-base").textContent = c2? `Corte 2:00 pm: ${money(c2.total)} — el cierre será corte + ventas de la tarde.` : "Sin corte de las 2:00 pm: lo que pongas aquí será el cierre completo.";
+  updateC7Preview();
+  const total = dayTotal(m, s.id), obj = storeDayObj(m, s.id);
+  const pct = obj>0 ? Math.round(total/obj*100) : 0;
+  $("sp-pct").textContent = obj>0 ? pct+"%" : money(total);
+  $("sp-bar").style.width = Math.min(100,pct)+"%";
+  const dif = total-obj;
+  $("sp-nums").innerHTML = `Venta hoy: <b>${money(total)}</b> · Objetivo: ${money(obj)} · ${dif>=0?'<span class="ok">+'+money(dif)+'</span>':'<span class="bad">'+money(dif)+'</span>'}`;
+}
+function updateC7Preview(){
+  const s = storeById(myStoreId); if(!s) return;
+  const m = dayCache[todayStr()]||{};
+  const c2 = (m[s.id]||{}).corte2;
+  const base = c2? c2.total : 0;
+  const tot = base + num($("c7-total").value);
+  $("c7-preview").textContent = "Cierre total: " + money(tot) + (c2? ` (${money(base)} corte + ${money(num($("c7-total").value))} tarde)` : "");
+}
+["c7-total"].forEach(i=>$(i).addEventListener("input", updateC7Preview));
+
+async function saveCorte(type){
+  const s = storeById(myStoreId); if(!s) return;
+  const p = type==="corte2" ? "c2" : "c7";
+  let cat2,cat3,cat5,total,obj;
+  const m = await loadDay(todayStr());
+  const c2 = (m[s.id]||{}).corte2;
+  if (type==="corte2"){
+    cat2=num($("c2-cat2").value); cat3=num($("c2-cat3").value); cat5=num($("c2-cat5").value);
+    total=num($("c2-total").value); obj=num($("c2-obj").value);
+  } else {
+    const t2=num($("c7-cat2").value), t3=num($("c7-cat3").value), t5=num($("c7-cat5").value), tt=num($("c7-total").value);
+    cat2=(c2?c2.cat2:0)+t2; cat3=(c2?c2.cat3:0)+t3; cat5=(c2?c2.cat5:0)+t5;
+    total=(c2?c2.total:0)+tt; obj=c2? c2.objective : num($("c2-obj").value)||s.dailyObjective||0;
+  }
+  if (total<=0){ toast("Pon el total antes de guardar."); return; }
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+  await setDoc(doc(db,"cortes", `${s.id}_${todayStr()}_${type}`), {
+    storeId:s.id, date:todayStr(), type, cat2, cat3, cat5, total, objective:obj,
+    capturedAt:hh, createdAt:serverTimestamp()
+  });
+  delete dayCache[todayStr()];
+  if (obj>0 && obj!==s.dailyObjective) await setDoc(doc(db,"stores",s.id), {dailyObjective:obj}, {merge:true});
+  toast(type==="corte2" ? "Corte 2:00 pm guardado." : "Cierre 7:00 pm guardado.");
+  renderStorePanel();
+}
+$("btn-save-c2").onclick = ()=>saveCorte("corte2");
+$("btn-save-c7").onclick = ()=>saveCorte("cierre");
+
+// ---------------- Hidden supervisor access: 5 taps on title in 3 s ----------------
+let taps = [];
+$("boardTitle").addEventListener("click", ()=>{
+  const now = Date.now();
+  taps = taps.filter(t=> now-t < 3000); taps.push(now);
+  if (taps.length>=5){ taps=[]; openPin(); }
+});
+function openPin(){
+  $("view-store").classList.add("hidden"); $("view-sup").classList.add("hidden");
+  $("view-pin").classList.remove("hidden");
+  $("pin-input").value=""; $("pin-msg").textContent=""; $("pin-input").focus();
+}
+$("btn-pin-cancel").onclick = ()=>{ $("view-pin").classList.add("hidden"); $("view-store").classList.remove("hidden"); };
+$("btn-pin").onclick = async ()=>{
+  const h = await sha256hex($("pin-input").value.trim());
+  const set = await getSettings();
+  if (h === (set.pinHash||PIN_HASH)){
+    supSession = true;
+    sessionStorage.setItem("tv_sup","1"); localStorage.setItem("tv_sup","1");
+    $("view-pin").classList.add("hidden");
+    showSupervisor();
+  } else $("pin-msg").textContent = "PIN incorrecto.";
+};
+$("btn-exit-sup").onclick = ()=>{
+  supSession=false; sessionStorage.removeItem("tv_sup"); localStorage.removeItem("tv_sup");
+  $("view-sup").classList.add("hidden"); $("view-store").classList.remove("hidden");
+  if (refreshTimer) clearInterval(refreshTimer);
+};
+
+function showSupervisor(){
+  $("view-store").classList.add("hidden"); $("view-sup").classList.remove("hidden");
+  $("sup-date").textContent = "Hoy: " + todayStr();
+  $("zb-month").value = monthOf(todayStr());
+  $("rp-month").value = monthOf(todayStr());
+  switchTab("resumen");
+  renderSupervisor();
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(()=>{ if(supSession) renderSupervisor(true); }, 30000);
+}
+document.querySelectorAll("#sup-tabs button").forEach(b=> b.onclick = ()=>switchTab(b.dataset.tab));
+function switchTab(t){
+  supTab=t;
+  document.querySelectorAll("#sup-tabs button").forEach(b=> b.classList.toggle("on", b.dataset.tab===t));
+  ["resumen","tiendas","presupuesto","reporte","historial"].forEach(x=> $("tab-"+x).classList.toggle("hidden", x!==t));
+  if (supSession) renderSupervisor(true);
+}
+$("supCity").addEventListener("change", ()=>{ supCity=$("supCity").value; renderSupervisor(true); });
+
+async function renderSupervisor(soft){
+  if (!supSession) return;
+  const m = await loadDay(todayStr());
+  renderResumen(m);
+  if (supTab==="tiendas") renderTiendas(m);
+  if (supTab==="presupuesto") renderPresupuesto();
+  if (supTab==="reporte") renderReporte();
+  if (supTab==="historial") renderHistorial();
+}
+
+function pctOf(total,obj){ return obj>0? Math.round(total/obj*100):0; }
+function missingStores(m, type){
+  const now = new Date(); const mins = now.getHours()*60+now.getMinutes();
+  const due = type==="corte2" ? mins>=14*60 : mins>=19*60;
+  if (!due) return [];
+  return stores.filter(s=> !(m[s.id]||{})[type]);
+}
+
+function renderResumen(m){
+  $("rank-city").textContent = "· " + CITY_NAME[supCity];
+  const now = new Date(); const hour = now.getHours();
+  // Captures today
+  let html = "";
+  stores.forEach(s=>{
+    const c = m[s.id]||{};
+    const c2 = c.corte2? `<span class="chip green">2:00 ✓ ${c.corte2.capturedAt||""}</span>` : `<span class="chip ${hour>=14?"red":""}">2:00 ${hour>=14?"¡Sin capturar!":"pendiente"}</span>`;
+    const c7 = c.cierre? `<span class="chip green">7:00 ✓ ${c.cierre.capturedAt||""}</span>` : `<span class="chip ${hour>=19?"red":""}">7:00 ${hour>=19?"¡Sin capturar!":"pendiente"}</span>`;
+    html += `<div class="rank"><b>${s.name}</b><span>${c2} ${c7}</span></div>`;
+  });
+  $("captures-today").innerHTML = html;
+  const miss2 = missingStores(m,"corte2"), miss7 = missingStores(m,"cierre");
+  const miss = [...new Set([...miss2,...miss7])];
+  $("missing-today").innerHTML = miss.length? `<span class="bad">Sin capturar: ${miss.map(s=>s.name).join(", ")}</span>` : `<span class="ok">Todas las tiendas capturaron lo que toca hasta ahora.</span>`;
+  $("btn-copy-missing").classList.toggle("hidden", !miss.length);
+  $("btn-copy-missing").onclick = ()=>{ navigator.clipboard.writeText("Tiendas sin capturar hoy:\n• "+miss.map(s=>s.name).join("\n• ")).then(()=>toast("Lista copiada.")); };
+  // Ranking city
+  const list = stores.filter(s=>s.city===supCity).map(s=>{
+    const total=dayTotal(m,s.id), obj=storeDayObj(m,s.id);
+    return {s, total, obj, pct:pctOf(total,obj)};
+  }).sort((a,b)=>b.pct-a.pct);
+  $("ranking").innerHTML = list.map((r,i)=>`
+    <div class="rank ${r.total===0 && ((r.s.id&&hour>=14)) ? "miss":""}" style="border-radius:8px">
+      <span><b>#${i+1} ${r.s.name}</b><br><span class="mut">${money(r.total)} de ${money(r.obj)}</span></span>
+      <b class="${r.pct>=100?"ok":r.pct>=70?"":"bad"}">${r.pct}%</b>
+    </div>
+    <div class="progress"><i style="width:${Math.min(100,r.pct)}%"></i></div>`).join("");
+  const zt = list.reduce((a,r)=>a+r.total,0), zo = list.reduce((a,r)=>a+r.obj,0);
+  $("day-totals").innerHTML = `Total ${CITY_NAME[supCity]} hoy: <b>${money(zt)}</b> · Objetivo: ${money(zo)} · Avance: <b>${pctOf(zt,zo)}%</b>`;
+  // Day report banner
+  const allClosed = stores.every(s=> (m[s.id]||{}).cierre);
+  $("day-banner").classList.toggle("hidden", !(hour>=19 || allClosed));
+}
+$("btn-copy-day").onclick = async ()=>{ const t = await buildDayReportText(); navigator.clipboard.writeText(t).then(()=>toast("Reporte del día copiado.")); };
+
+async function buildDayReportText(){
+  const m = await loadDay(todayStr());
+  const set = await getSettings();
+  const month = monthOf(todayStr());
+  const mm = await loadMonth(month);
+  const zt = stores.reduce((a,s)=>a+dayTotal(m,s.id),0);
+  const zo = stores.reduce((a,s)=>a+storeDayObj(m,s.id),0);
+  const mAcc = stores.reduce((a,s)=>a+(mm[s.id]||0),0);
+  const ppto = set.zoneBudget?.ppto||0;
+  let t = `📊 REPORTE DEL DÍA · ${todayStr()}\nTablero de Ventas Pinturas\n\n`;
+  t += `Zona Playa del Carmen - Chetumal\nVenta hoy: ${money(zt)} de ${money(zo)} · Avance ${pctOf(zt,zo)}%\n\n`;
+  for (const city of ["chetumal","playa"]){
+    t += `${CITY_NAME[city]}:\n`;
+    stores.filter(s=>s.city===city).forEach(s=>{
+      const tot=dayTotal(m,s.id), obj=storeDayObj(m,s.id);
+      t += `• ${s.name}: ${money(tot)} / ${money(obj)} (${pctOf(tot,obj)}%)\n`;
+    });
+    t += "\n";
+  }
+  t += `Acumulado del mes: ${money(mAcc)} de ${money(ppto)} (${pctOf(mAcc,ppto)}%) · Falta: ${money(Math.max(0,ppto-mAcc))}\n`;
+  return t;
+}
+async function loadMonth(month){
+  const snap = await getDocs(query(collection(db,"cortes"), where("date",">=",month+"-01"), where("date","<=",month+"-31")));
+  const acc = {};
+  snap.docs.forEach(d=>{ const c=d.data(); if(c.type==="cierre") acc[c.storeId]=(acc[c.storeId]||0)+c.total; });
+  // days with only corte2 count toward month too
+  const seen = {};
+  snap.docs.forEach(d=>{ const c=d.data(); const k=c.storeId+"_"+c.date; if(c.type==="corte2" && !seen[k]){ seen[k]=true; } });
+  const snap2 = snap.docs.map(d=>d.data());
+  snap2.forEach(c=>{ if(c.type==="corte2"){ const hasCierre = snap2.some(x=>x.storeId===c.storeId && x.date===c.date && x.type==="cierre"); if(!hasCierre) acc[c.storeId]=(acc[c.storeId]||0)+c.total; }});
+  return acc;
+}
+async function loadMonthDetails(month){
+  const snap = await getDocs(query(collection(db,"cortes"), where("date",">=",month+"-01"), where("date","<=",month+"-31")));
+  return snap.docs.map(d=>d.data());
+}
+
+// ---------------- Tiendas tab: comparisons + 7-day bars + edit ----------------
+async function renderTiendas(m){
+  const today = new Date();
+  const y = new Date(today); y.setDate(y.getDate()-1);
+  const lw = new Date(today); lw.setDate(lw.getDate()-7);
+  const my = await loadDay(dateStr(y)), ml = await loadDay(dateStr(lw));
+  // last 7 days per store
+  const days = [];
+  for (let i=6;i>=0;i--){ const d=new Date(today); d.setDate(d.getDate()-i); days.push(dateStr(d)); }
+  const week = {};
+  for (const ds of days) week[ds] = await loadDay(ds);
+  const list = stores.filter(s=>s.city===supCity);
+  $("store-cards").innerHTML = list.map((s,idx)=>{
+    const tot=dayTotal(m,s.id), obj=storeDayObj(m,s.id);
+    const yTot=dayTotal(my,s.id), lTot=dayTotal(ml,s.id);
+    const dY=tot-yTot, dL=tot-lTot;
+    const pY=yTot>0?Math.round(dY/yTot*100):0, pL=lTot>0?Math.round(dL/lTot*100):0;
+    const vals = days.map(ds=>dayTotal(week[ds], s.id));
+    const max = Math.max(...vals, 1);
+    const bars = vals.map((v,i)=>`<div style="height:${Math.max(4,Math.round(v/max*60))}px" title="${days[i]}: ${money(v)}"></div>`).join("");
+    const labels = days.map(ds=>`<span>${ds.slice(8)}</span>`).join("");
+    const weekTot = vals.reduce((a,b)=>a+b,0);
+    return `<div class="card">
+      <b>${s.name}</b> <span class="mut">${CITY_NAME[s.city]}${s.code?" · "+s.code:""}</span>
+      <div style="margin-top:6px">Hoy: <b>${money(tot)}</b> de ${money(obj)} · <b>${pctOf(tot,obj)}%</b></div>
+      <div class="progress"><i style="width:${Math.min(100,pctOf(tot,obj))}%"></i></div>
+      <div class="mut">Ayer: ${money(yTot)} (${dY>=0?"▲":"▼"} ${money(Math.abs(dY))} · ${pY}%) · Semana pasada: ${money(lTot)} (${dL>=0?"▲":"▼"} ${money(Math.abs(dL))} · ${pL}%)</div>
+      <div class="bars-wrap"><div class="bars">${bars}</div><div style="display:flex;gap:5px">${labels}</div></div>
+      <div class="mut">Total últimos 7 días: <b>${money(weekTot)}</b></div>
+      <div class="row">
+        <button class="btn-ghost btn-sm" onclick="window.__editStore('${s.id}')">Editar nombre</button>
+        <button class="btn-ghost btn-sm" onclick="window.__editObj('${s.id}')">Objetivo diario</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+window.__editStore = async (id)=>{
+  const s = storeById(id); if(!s) return;
+  const name = prompt("Nombre de la tienda:", s.name); if(!name) return;
+  const code = prompt("Código corto:", s.code||"") ?? s.code;
+  await setDoc(doc(db,"stores",id), {name:name.trim(), code:(code||"").trim()}, {merge:true});
+  await loadStores(); toast("Tienda actualizada."); renderSupervisor(true);
+};
+window.__editObj = async (id)=>{
+  const s = storeById(id); if(!s) return;
+  const v = prompt("Objetivo diario $ de "+s.name+":", s.dailyObjective||""); if(v===null) return;
+  await setDoc(doc(db,"stores",id), {dailyObjective:num(v)}, {merge:true});
+  await loadStores(); toast("Objetivo actualizado."); renderSupervisor(true);
+};
+$("btn-add-store").onclick = async ()=>{
+  const name = $("ns-name").value.trim(); if(!name){ toast("Pon el nombre de la tienda."); return; }
+  const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") + "-" + Date.now().toString(36);
+  await setDoc(doc(db,"stores",id), {name, city:$("ns-city").value, code:$("ns-code").value.trim(), dailyObjective:num($("ns-obj").value)});
+  $("ns-name").value=""; $("ns-code").value=""; $("ns-obj").value="";
+  await loadStores(); toast("Tienda agregada."); renderSupervisor(true);
+};
+
+// ---------------- Presupuesto tab ----------------
+async function renderPresupuesto(){
+  const month = $("zb-month").value || monthOf(todayStr());
+  const set = await getSettings();
+  const zb = set.zoneBudget||{month, ppto:0};
+  if (zb.month!==month){ $("zb-ppto").value=""; }
+  else $("zb-ppto").value = zb.ppto||"";
+  const acc = await loadMonth(month);
+  const total = stores.reduce((a,s)=>a+(acc[s.id]||0),0);
+  const ppto = zb.month===month? (zb.ppto||0):0;
+  const falt = Math.max(0, ppto-total);
+  const [yy,mm] = month.split("-").map(Number);
+  const dim = daysInMonth(yy,mm);
+  const now = new Date();
+  const rest = (yy===now.getFullYear() && mm===now.getMonth()+1) ? Math.max(1, dim-now.getDate()+1) : dim;
+  const diaria = falt/rest;
+  const perCity = {};
+  for (const city of ["chetumal","playa"]) perCity[city]=stores.filter(s=>s.city===city).reduce((a,s)=>a+(acc[s.id]||0),0);
+  $("zb-stats").innerHTML = `
+    <div class="big">${pctOf(total,ppto)}%</div>
+    <div class="progress"><i style="width:${Math.min(100,pctOf(total,ppto))}%"></i></div>
+    <div>Acumulado: <b>${money(total)}</b> de PPTO ${money(ppto)}</div>
+    <div>Faltante: <b class="bad">${money(falt)}</b></div>
+    <div>Venta diaria necesaria: <b>${money(diaria)}</b> (${rest} días restantes)</div>
+    <div class="mut">Chetumal: ${money(perCity.chetumal)} · Playa del Carmen: ${money(perCity.playa)}</div>`;
+}
+$("zb-month").addEventListener("change", renderPresupuesto);
+$("btn-save-ppto").onclick = async ()=>{
+  const month = $("zb-month").value || monthOf(todayStr());
+  await saveSettings({zoneBudget:{month, ppto:num($("zb-ppto").value)}});
+  toast("PPTO guardado."); renderPresupuesto();
+};
+
+// ---------------- Reporte tab ----------------
+async function renderReporte(){
+  const month = $("rp-month").value || monthOf(todayStr());
+  const set = await getSettings();
+  const acc = await loadMonth(month);
+  const [yy,mm] = month.split("-").map(Number);
+  const dim = daysInMonth(yy,mm);
+  const now = new Date();
+  const rest = (yy===now.getFullYear() && mm===now.getMonth()+1) ? Math.max(1, dim-now.getDate()+1) : dim;
+  const ppto = set.zoneBudget?.month===month ? (set.zoneBudget.ppto||0) : 0;
+  const zTot = stores.reduce((a,s)=>a+(acc[s.id]||0),0);
+  let rows = "", actions = [];
+  for (const s of stores){
+    const a = acc[s.id]||0;
+    const mObj = (s.dailyObjective||0)*dim;
+    const pct = pctOf(a,mObj);
+    const status = mObj===0? "Sin objetivo" : pct>=100? "Ya cumplió" : pct>=70? "En ritmo" : "Atrasada";
+    const cls = status==="Ya cumplió"?"ok":status==="Atrasada"?"bad":status==="Sin objetivo"?"mut":"warn";
+    rows += `<tr><td>${s.name}</td><td>${money(a)}</td><td>${money(mObj)}</td><td>${pct}%</td><td><span class="${cls}">${status}</span></td></tr>`;
+    if (status==="Atrasada") actions.push(`${s.name}: atrasada (${pct}%), darle seguimiento hoy y revisar su avance en el corte de las 2:00.`);
+    if (status==="Ya cumplió") actions.push(`${s.name}: ya cumplió su objetivo del mes, felicitarla y mantener el ritmo.`);
+    if (status==="Sin objetivo") actions.push(`${s.name}: sin objetivo diario, capturarle su objetivo para poder medirla.`);
+  }
+  const zFalt = Math.max(0, ppto-zTot);
+  const perCity = {};
+  for (const city of ["chetumal","playa"]) perCity[city]=stores.filter(s=>s.city===city).reduce((a,s)=>a+(acc[s.id]||0),0);
+  $("rp-body").innerHTML = `
+    <div class="big">${pctOf(zTot,ppto)}%</div>
+    <div class="progress"><i style="width:${Math.min(100,pctOf(zTot,ppto))}%"></i></div>
+    <div>Zona: <b>${money(zTot)}</b> de ${money(ppto)} · Falta: <b class="bad">${money(zFalt)}</b> · Venta diaria necesaria: <b>${money(zFalt/rest)}</b></div>
+    <div class="mut">Chetumal: ${money(perCity.chetumal)} (${pctOf(perCity.chetumal, ppto? ppto/2:0)}% del PPTO aprox.) · Playa: ${money(perCity.playa)}</div>
+    <table><tr><th>Tienda</th><th>Acum.</th><th>Obj. mes</th><th>%</th><th>Estado</th></tr>${rows}</table>`;
+  if (!actions.length) actions.push("Todas las tiendas van en ritmo, seguir con el seguimiento diario.");
+  $("rp-actions").innerHTML = actions.map(a=>`• ${a}`).join("<br>");
+  window.__reportMonth = month;
+}
+$("rp-month").addEventListener("change", renderReporte);
+$("btn-copy-report").onclick = async ()=>{
+  const month = $("rp-month").value || monthOf(todayStr());
+  const set = await getSettings();
+  const acc = await loadMonth(month);
+  const [yy,mm] = month.split("-").map(Number);
+  const dim = daysInMonth(yy,mm);
+  const ppto = set.zoneBudget?.month===month ? (set.zoneBudget.ppto||0) : 0;
+  const zTot = stores.reduce((a,s)=>a+(acc[s.id]||0),0);
+  let t = `📊 REPORTE PARA JEFES · ${month}\nZona Playa del Carmen - Chetumal\n\n`;
+  t += `Acumulado: ${money(zTot)} de PPTO ${money(ppto)} (${pctOf(zTot,ppto)}%) · Falta: ${money(Math.max(0,ppto-zTot))}\n\n`;
+  for (const city of ["chetumal","playa"]){
+    t += `${CITY_NAME[city]}:\n`;
+    stores.filter(s=>s.city===city).forEach(s=>{
+      const a=acc[s.id]||0, mObj=(s.dailyObjective||0)*dim;
+      t += `• ${s.name}: ${money(a)} / ${money(mObj)} (${pctOf(a,mObj)}%)\n`;
+    });
+    t += "\n";
+  }
+  t += "Acciones a tomar:\n" + document.getElementById("rp-actions").innerText;
+  navigator.clipboard.writeText(t).then(()=>toast("Reporte copiado para WhatsApp."));
+};
+
+// ---------------- Excel backup ----------------
+$("btn-excel").onclick = async ()=>{
+  const month = window.__reportMonth || $("rp-month").value || monthOf(todayStr());
+  const set = await getSettings();
+  const details = await loadMonthDetails(month);
+  const acc = await loadMonth(month);
+  const ppto = set.zoneBudget?.month===month ? (set.zoneBudget.ppto||0) : 0;
+  const zTot = stores.reduce((a,s)=>a+(acc[s.id]||0),0);
+  const [yy,mm] = month.split("-").map(Number);
+  const dim = daysInMonth(yy,mm);
+  const wb = XLSX.utils.book_new();
+  const resumen = [["Concepto","Monto"],["PPTO del mes",ppto],["Acumulado zona",zTot],["Faltante",Math.max(0,ppto-zTot)],["Alcance %",pctOf(zTot,ppto)],["Venta diaria necesaria", Math.max(0,ppto-zTot)/dim]];
+  stores.forEach(s=> resumen.push(["Acumulado "+s.name, acc[s.id]||0]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumen), "Resumen zona");
+  const det = [["Fecha","Tienda","Ciudad","Tipo","2cat","3cat","5cat","Total","Objetivo","Diferencia","Avance %"]];
+  details.sort((a,b)=> (a.date+a.storeId).localeCompare(b.date+b.storeId)).forEach(c=>{
+    const s = storeById(c.storeId);
+    det.push([c.date, s?s.name:c.storeId, s?CITY_NAME[s.city]:"", c.type==="corte2"?"Corte 2:00 pm":"Cierre 7:00 pm", c.cat2, c.cat3, c.cat5, c.total, c.objective, c.total-c.objective, pctOf(c.total,c.objective)]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(det), "Detalle por día");
+  const perDay = {};
+  details.forEach(c=>{ const k=c.date+"|"+(storeById(c.storeId)?.name||c.storeId); perDay[k]=(perDay[k]||0)+ (c.type==="cierre"? c.total : 0); });
+  const tot = [["Fecha","Tienda","Total del día"]];
+  Object.keys(perDay).sort().forEach(k=>{ const [d,n]=k.split("|"); tot.push([d,n,perDay[k]]); });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tot), "Total por día");
+  XLSX.writeFile(wb, `Respaldo-Tablero-${month}.xlsx`);
+  toast("Respaldo descargado.");
+};
+
+// ---------------- Historial ----------------
+async function renderHistorial(){
+  const snap = await getDocs(query(collection(db,"cortes"), orderBy("date","desc"), limit(60)));
+  const byDay = {};
+  snap.docs.forEach(d=>{ const c=d.data(); (byDay[c.date]=byDay[c.date]||[]).push(c); });
+  const days = Object.keys(byDay).sort().reverse().slice(0,14);
+  $("history-body").innerHTML = days.map(ds=>{
+    const rows = byDay[ds];
+    const tot = rows.filter(r=>r.type==="cierre").reduce((a,r)=>a+r.total,0) || rows.filter(r=>r.type==="corte2").reduce((a,r)=>a+r.total,0);
+    const names = [...new Set(rows.map(r=>storeById(r.storeId)?.name||r.storeId))].join(", ");
+    return `<div class="rank"><span><b>${ds}</b><br><span class="mut">${names}</span></span><b>${money(tot)}</b></div>`;
+  }).join("") || '<p class="mut">Sin cortes guardados aún.</p>';
+}
+
+// ---------------- Init ----------------
+(async function init(){
+  try{
+    await seedIfEmpty();
+    await loadStores();
+    renderStoreList();
+    if (myStoreId && storeById(myStoreId)) selectStore(myStoreId);
+  }catch(e){
+    document.body.insertAdjacentHTML("beforeend", `<pre id="debug">Error al conectar con Firebase. Revisa que la base de datos Firestore esté creada en la consola (Build &gt; Firestore Database &gt; Crear, modo de prueba).\n${e.message||e}</pre>`);
+  }
+})();
+</script>
+</body>
+</html>
